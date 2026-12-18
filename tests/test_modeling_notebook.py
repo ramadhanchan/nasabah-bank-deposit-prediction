@@ -1,10 +1,12 @@
+import re
 import time
 from pathlib import Path
 
 import nbformat
 
-from nasabah_bank.data import load_data
+from nasabah_bank.data import TARGET_COLUMN, clean_data, load_data, split_data
 from nasabah_bank.modeling import (
+    DEFAULT_THRESHOLD,
     PREPROCESSOR_STEP,
     load_pipeline,
     predict_nasabah,
@@ -19,16 +21,8 @@ EXPECTED_FIGURES = (
     "09_confusion_matrix_model.png",
     "10_feature_importance_gain.png",
 )
-REQUIRED_OUTPUT_TOKENS = (
-    "tanpa duration",
-    "dengan duration",
-    "accuracy",
-    "precision",
-    "recall",
-    "f1",
-    "roc_auc",
-    "confusion matrix",
-)
+MODEL_LABELS = ("Utama (tanpa duration)", "Pembanding (dengan duration)")
+METRIC_KEYS = ("accuracy", "precision", "recall", "f1", "roc_auc")
 
 
 def _stream_text(cell):
@@ -55,9 +49,31 @@ def test_modeling_notebook_executes_and_produces_model_artifacts(run_notebook):
         for cell in code_cells
         for output in cell.get("outputs", [])
     )
-    text = "\n".join(_stream_text(cell) for cell in code_cells).lower()
-    for token in REQUIRED_OUTPUT_TOKENS:
-        assert token in text, f"Output notebook tidak memuat: {token}"
+
+    raw = load_data()
+    _, _, test = split_data(clean_data(raw))
+    text = "\n".join(_stream_text(cell) for cell in code_cells)
+    assert "Perbandingan skor train vs test" in text
+    for label in MODEL_LABELS:
+        section_match = re.search(
+            rf"Metrik test set — {re.escape(label)}:\n((?:  .*\n?)+)",
+            text,
+        )
+        assert section_match, f"Metrik test set untuk {label} tidak tercetak"
+        section = section_match.group(1)
+        for metric in METRIC_KEYS:
+            match = re.search(rf"{metric}:\s*([0-9.]+)", section)
+            assert match, f"{metric} untuk {label} tidak tercetak"
+            assert 0.0 <= float(match.group(1)) <= 1.0
+
+        cm_match = re.search(
+            rf"Confusion matrix test — {re.escape(label)}: (.*)",
+            text,
+        )
+        assert cm_match, f"Confusion matrix untuk {label} tidak tercetak"
+        total_match = re.search(r"total=(\d+)", cm_match.group(1))
+        assert total_match
+        assert int(total_match.group(1)) == len(test)
 
     for name in EXPECTED_FIGURES:
         figure_path = FIGURES_DIR / name
@@ -75,12 +91,13 @@ def test_modeling_notebook_executes_and_produces_model_artifacts(run_notebook):
     feature_names = pipeline.named_steps[PREPROCESSOR_STEP].get_feature_names_out()
     assert not any("duration" in feature for feature in feature_names)
 
-    raw = load_data()
-    nasabah = raw.drop(columns=["deposit"]).iloc[0].to_dict()
+    nasabah = raw.drop(columns=[TARGET_COLUMN]).iloc[0].to_dict()
     prediction = predict_nasabah(pipeline, nasabah)
     assert 0.0 <= prediction.probability <= 1.0
     assert prediction.predicted_class in {0, 1}
-    assert prediction.predicted_class == int(prediction.probability >= 0.5)
+    assert prediction.predicted_class == int(
+        prediction.probability >= DEFAULT_THRESHOLD
+    )
 
 
 def test_modeling_notebook_on_disk_keeps_executed_outputs():
