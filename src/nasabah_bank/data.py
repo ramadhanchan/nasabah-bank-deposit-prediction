@@ -47,7 +47,8 @@ NUMERIC_COLUMNS = (
 )
 DEFAULT_RANDOM_STATE = 42
 TEST_SIZE = 0.2
-VALIDATION_SIZE = 0.2
+VALIDATION_FRACTION_OF_TRAIN = 0.2
+DEPOSIT_LABELS = {"yes": 1, "no": 0}
 
 
 def load_data(path: str | Path = DATA_PATH) -> pd.DataFrame:
@@ -72,32 +73,30 @@ def clean_data(raw: pd.DataFrame) -> pd.DataFrame:
         data[column] = data[column].astype("string").str.strip().str.lower()
     data = data.drop_duplicates().dropna()
 
-    invalid_deposit = sorted(set(data[TARGET_COLUMN]) - {"yes", "no"})
+    invalid_deposit = sorted(set(data[TARGET_COLUMN]) - set(DEPOSIT_LABELS))
     if invalid_deposit:
         raise ValueError(f"Nilai deposit tidak dikenal: {', '.join(invalid_deposit)}")
 
     for column in NUMERIC_COLUMNS:
         data[column] = pd.to_numeric(data[column])
-    data[TARGET_COLUMN] = data[TARGET_COLUMN].map({"yes": 1, "no": 0}).astype(int)
+    data[TARGET_COLUMN] = data[TARGET_COLUMN].map(DEPOSIT_LABELS).astype(int)
     return data.reset_index(drop=True)
 
 
 def split_data(
     data: pd.DataFrame,
-    *,
-    random_state: int = DEFAULT_RANDOM_STATE,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Split cleaned data into stratified train, validation, and test sets."""
     train, test = train_test_split(
         data,
         test_size=TEST_SIZE,
         stratify=data[TARGET_COLUMN],
-        random_state=random_state,
+        random_state=DEFAULT_RANDOM_STATE,
     )
     train, validation = train_test_split(
         train,
-        test_size=VALIDATION_SIZE,
+        test_size=VALIDATION_FRACTION_OF_TRAIN,
         stratify=train[TARGET_COLUMN],
-        random_state=random_state,
+        random_state=DEFAULT_RANDOM_STATE,
     )
     return train, validation, test
