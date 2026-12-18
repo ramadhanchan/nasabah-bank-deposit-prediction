@@ -11,7 +11,7 @@ from nbclient import NotebookClient
 KERNEL_NAME = "nasabah-bank-venv"
 
 
-def _install_venv_kernelspec() -> Path:
+def _install_venv_kernelspec() -> None:
     root = Path(tempfile.gettempdir()) / f"nasabah-bank-jupyter-{os.getuid()}"
     kernel_dir = root / "kernels" / KERNEL_NAME
     kernel_dir.mkdir(parents=True, exist_ok=True)
@@ -30,19 +30,15 @@ def _install_venv_kernelspec() -> Path:
         json.dumps(kernel_spec), encoding="utf-8"
     )
     existing = os.environ.get("JUPYTER_PATH")
-    os.environ["JUPYTER_PATH"] = (
-        str(root) if not existing else os.pathsep.join([str(root), existing])
-    )
-    return root
-
-
-@pytest.fixture(scope="session", autouse=True)
-def project_venv_kernelspec():
-    return _install_venv_kernelspec()
+    paths = existing.split(os.pathsep) if existing else []
+    if str(root) not in paths:
+        os.environ["JUPYTER_PATH"] = os.pathsep.join([str(root), *paths])
 
 
 @pytest.fixture
 def run_notebook():
+    _install_venv_kernelspec()
+
     def _run(notebook_path: Path, *, timeout: int = 600):
         path = Path(notebook_path).resolve()
         notebook = nbformat.read(path, as_version=4)

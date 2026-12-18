@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 import sys
 
@@ -13,16 +14,20 @@ def _stream_text(cell):
 
 
 def test_run_notebook_executes_in_project_venv(tmp_path, run_notebook):
+    import nasabah_bank
+
     notebook = nbformat.v4.new_notebook()
     notebook.cells.append(
         nbformat.v4.new_code_cell(
-            "import sys\n"
+            "import json, sys\n"
             "from pathlib import Path\n"
             "import nasabah_bank\n"
             "print('MARKER_OK')\n"
-            "print(f'EXE={Path(sys.executable).resolve()}')\n"
-            "print(f'CWD={Path.cwd().resolve()}')\n"
-            "print(f'PKG={Path(nasabah_bank.__file__).resolve()}')\n"
+            "print(json.dumps({\n"
+            "    'exe': str(Path(sys.executable).resolve()),\n"
+            "    'cwd': str(Path.cwd().resolve()),\n"
+            "    'pkg': str(Path(nasabah_bank.__file__).resolve()),\n"
+            "}))\n"
         )
     )
     notebook_path = tmp_path / "probe.ipynb"
@@ -30,10 +35,10 @@ def test_run_notebook_executes_in_project_venv(tmp_path, run_notebook):
 
     executed = run_notebook(notebook_path)
 
-    output = _stream_text(executed.cells[0])
-    import nasabah_bank
-
-    assert "MARKER_OK" in output
-    assert f"EXE={Path(sys.executable).resolve()}" in output
-    assert f"CWD={tmp_path.resolve()}" in output
-    assert f"PKG={Path(nasabah_bank.__file__).resolve()}" in output
+    lines = _stream_text(executed.cells[0]).strip().splitlines()
+    assert lines[0] == "MARKER_OK"
+    assert json.loads(lines[1]) == {
+        "exe": str(Path(sys.executable).resolve()),
+        "cwd": str(tmp_path.resolve()),
+        "pkg": str(Path(nasabah_bank.__file__).resolve()),
+    }
