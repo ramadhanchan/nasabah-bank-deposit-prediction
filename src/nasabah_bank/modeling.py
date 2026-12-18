@@ -1,6 +1,7 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TypedDict
 
 import joblib
 import pandas as pd
@@ -19,6 +20,9 @@ from nasabah_bank.data import DEFAULT_RANDOM_STATE, TARGET_COLUMN
 from nasabah_bank.preprocessing import build_preprocessor
 
 EARLY_STOPPING_ROUNDS = 20
+DEFAULT_THRESHOLD = 0.5
+PREPROCESSOR_STEP = "preprocessor"
+MODEL_STEP = "model"
 
 
 @dataclass(frozen=True)
@@ -27,12 +31,25 @@ class Prediction:
     predicted_class: int
 
 
+class Metrics(TypedDict):
+    accuracy: float
+    precision: float
+    recall: float
+    f1: float
+    roc_auc: float
+    confusion_matrix: list[list[int]]
+
+
+def _features_and_target(data: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
+    return data.drop(columns=TARGET_COLUMN), data[TARGET_COLUMN]
+
+
 def evaluate_predictions(
     y_true: pd.Series | Sequence[int],
     y_probability: pd.Series | Sequence[float],
     *,
-    threshold: float = 0.5,
-) -> dict[str, float | list[list[int]]]:
+    threshold: float = DEFAULT_THRESHOLD,
+) -> Metrics:
     """Compute classification metrics from Deposit probabilities."""
     truth = pd.Series(y_true).astype(int)
     probability = pd.Series(y_probability).astype(float)
@@ -54,11 +71,11 @@ def train_model(
     include_duration: bool = False,
 ) -> Pipeline:
     """Train an XGBoost pipeline with early stopping on validation data."""
+    train_features, train_target = _features_and_target(train)
+    validation_features, validation_target = _features_and_target(validation)
     preprocessor = build_preprocessor(include_duration=include_duration)
-    transformed_train = preprocessor.fit_transform(train.drop(columns=TARGET_COLUMN))
-    transformed_validation = preprocessor.transform(
-        validation.drop(columns=TARGET_COLUMN)
-    )
+    transformed_train = preprocessor.fit_transform(train_features)
+    transformed_validation = preprocessor.transform(validation_features)
     model = XGBClassifier(
         random_state=DEFAULT_RANDOM_STATE,
         early_stopping_rounds=EARLY_STOPPING_ROUNDS,
@@ -67,33 +84,29 @@ def train_model(
     )
     model.fit(
         transformed_train,
-        train[TARGET_COLUMN],
-        eval_set=[(transformed_validation, validation[TARGET_COLUMN])],
+        train_target,
+        eval_set=[(transformed_validation, validation_target)],
         verbose=False,
     )
-    return Pipeline([("preprocessor", preprocessor), ("model", model)])
+    return Pipeline([(PREPROCESSOR_STEP, preprocessor), (MODEL_STEP, model)])
 
 
 def evaluate_model(
     pipeline: Pipeline,
     data: pd.DataFrame,
     *,
-    threshold: float = 0.5,
-) -> dict[str, float | list[list[int]]]:
+    threshold: float = DEFAULT_THRESHOLD,
+) -> Metrics:
     """Evaluate a fitted pipeline on a labeled dataset."""
-    features = data.drop(columns=TARGET_COLUMN)
+    features, target = _features_and_target(data)
     probabilities = pipeline.predict_proba(features)[:, 1]
-    return evaluate_predictions(
-        data[TARGET_COLUMN],
-        probabilities,
-        threshold=threshold,
-    )
+    return evaluate_predictions(target, probabilities, threshold=threshold)
 
 
 def get_feature_importance(pipeline: Pipeline) -> pd.Series:
     """Return gain feature importance indexed by transformed feature name."""
-    preprocessor = pipeline.named_steps["preprocessor"]
-    model = pipeline.named_steps["model"]
+    preprocessor = pipeline.named_steps[PREPROCESSOR_STEP]
+    model = pipeline.named_steps[MODEL_STEP]
     return pd.Series(
         model.feature_importances_,
         index=preprocessor.get_feature_names_out(),
@@ -117,7 +130,7 @@ def predict_nasabah(
     pipeline: Pipeline,
     nasabah: Mapping[str, object] | pd.Series,
     *,
-    threshold: float = 0.5,
+    threshold: float = DEFAULT_THRESHOLD,
 ) -> Prediction:
     """Predict Deposit probability and class for one raw Nasabah row."""
     if isinstance(nasabah, pd.Series):
