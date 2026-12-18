@@ -34,9 +34,9 @@ Notebook EDA ada di [`notebooks/01_eda.ipynb`](notebooks/01_eda.ipynb) dan menja
 ### Efektivitas kampanye
 
 - **Bulan**: `mar` (89,9%, n=276), `dec` (90,9%, n=110), `sep` (84,3%, n=319), dan `oct` (82,4%, n=392) punya tingkat **Deposit** tertinggi, tetapi volume sampelnya kecil. `may` adalah bulan dengan kontak terbanyak (2.824) namun tingkat **Deposit** terendah (32,8%).
-- **Kanal kontak**: `cellular` (54,3%) lebih efektif dibanding `telephone` (50,4%) dan `unknown` (22,6%).
+- **Kanal kontak**: `cellular` lebih efektif dibanding `telephone` dan `unknown` (rincian tingkat **Deposit** ada pada bagian Segmen di atas).
 - **Jumlah kontak**: **Nasabah** yang baru dikontak satu kali punya tingkat **Deposit** tertinggi (53,4%, n=4.798), dan tingkat **Deposit** cenderung turun seiring bertambahnya kontak (kontak >=6 hanya 29,2%, n=866).
-- **Hasil kampanye sebelumnya**: `poutcome = success` punya tingkat **Deposit** sangat tinggi (91,3%, n=1.071), jauh di atas `failure` (50,3%), `other` (57,2%), dan `unknown` (40,7%, n=8.326). **Nasabah** yang pernah dikontak sebelumnya (`pdays != -1`) juga lebih prospek (67,1%) dibanding yang belum pernah dikontak (`pdays = -1`, 40,7%).
+- **Hasil Kampanye sebelumnya**: `poutcome = success` punya tingkat **Deposit** sangat tinggi (91,3%, n=1.071), jauh di atas `failure` (50,3%), `other` (57,2%), dan `unknown` (40,7%, n=8.326). **Nasabah** yang pernah dikontak sebelumnya (`pdays != -1`) juga lebih prospek (67,1%) dibanding yang belum pernah dikontak (`pdays = -1`, 40,7%).
 
 ![Tingkat Deposit per bulan Kampanye](figures/04_efektivitas_bulan.png)
 
@@ -135,6 +135,6 @@ Dataset yang dipakai adalah file `bank.csv` (11.162 baris, 17 kolom) dari **Bank
 - Kaggle: <https://www.kaggle.com/datasets/janiobachmann/bank-marketing-dataset>
 - Sumber asli: S. Moro, P. Cortez, dan P. Rita (2014), *A Data-Driven Approach to Predict the Success of Bank Telemarketing*, Decision Support Systems, Elsevier, 62:22–31. Dataset Bank Marketing juga tersedia di UCI Machine Learning Repository: <https://archive.ics.uci.edu/ml/datasets/Bank+Marketing>
 
-Dataset ini berasal dari kampanye telemarketing langsung sebuah bank di Portugal (2008–2010) untuk menawarkan deposito berjangka. Salinan dataset untuk project ini ada di `data/bank.csv`; target pada varian Kaggle ini bernama `deposit` (`yes`/`no`).
+Dataset ini berasal dari **Kampanye** telemarketing langsung sebuah bank di Portugal (2008–2010) untuk menawarkan deposito berjangka. Salinan dataset untuk project ini ada di `data/bank.csv`; target pada varian Kaggle ini bernama `deposit` (`yes`/`no`).
 
-Istilah domain yang dipakai mengikuti [`GLOSSARY.md`](GLOSSARY.md): **Nasabah**, **Deposit**, **Kampanye**, **Segmen**, dan **Efektivitas kampanye**.
+Istilah domain utama pada README ini mengikuti [`GLOSSARY.md`](GLOSSARY.md): **Nasabah**, **Deposit**, **Kampanye**, **Segmen**, dan **Efektivitas kampanye**.
