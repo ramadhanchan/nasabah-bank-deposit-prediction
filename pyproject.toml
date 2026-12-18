@@ -1,0 +1,12 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nasabah-bank-deposit-prediction"
+version = "0.1.0"
+description = "Analisis data Kampanye telemarketing bank untuk memprediksi Deposit Nasabah."
+requires-python = ">=3.11"
+
+[tool.setuptools.packages.find]
+where = ["src"]

@@ -1,0 +1,17 @@
+.venv/
+.commandcode/
+.agents/
+AGENTS.md
+docs/
+skills-lock.json
+.scratch/
+archive(1).zip
+.~lock*
+__pycache__/
+.pytest_cache/
+.ipynb_checkpoints/
+*.pyc
+/bank.csv
+*.egg-info/
+build/
+dist/
